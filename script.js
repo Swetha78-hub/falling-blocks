@@ -98,6 +98,7 @@
   let comboCount = 0;
   let level1Completed = false;
   let level2Completed = false;
+  let finalCompleted = false;
   let pendingNextLevel = 2;
 
   let gameState = "idle"; // "idle" | "playing" | "paused" | "levelcomplete" | "gameover"
@@ -420,6 +421,20 @@
       return;
     }
 
+    if (level >= 3 && !finalCompleted && lines >= 30) {
+      finalCompleted = true;
+      const bonus = 2500;
+      score += bonus;
+      gameState = "gameover";
+      updateHUD();
+      showOverlay(
+        "VICTORY!",
+        `You cleared ${lines} lines and conquered all levels! Final Score: ${score} (+${bonus} bonus)`,
+        "PLAY AGAIN"
+      );
+      return;
+    }
+
     spawnNextPiece();
     updateHUD();
   }
@@ -476,7 +491,7 @@
     if (objectiveEl) {
       if (level === 1) objectiveEl.textContent = `Goal: ${Math.min(lines, 5)} / 5 lines`;
       else if (level === 2) objectiveEl.textContent = `Goal: ${Math.min(lines, 15)} / 15 lines`;
-      else objectiveEl.textContent = "Goal: Endless Survival";
+      else objectiveEl.textContent = `Goal: ${Math.min(lines, 30)} / 30 lines`;
     }
     if (stackSpaceEl) {
       let highestRow = ROWS;
@@ -540,6 +555,7 @@
     comboCount = 0;
     level1Completed = startingLevel > 1;
     level2Completed = startingLevel > 2;
+    finalCompleted = false;
     clearingRows = [];
     particles = [];
     floatingTexts = [];
