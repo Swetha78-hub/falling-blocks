@@ -102,7 +102,14 @@
   const CLEAR_ANIM_DURATION = 220;
 
   let particles = [];
+  let floatingTexts = [];
   let shakeTimer = 0;
+
+  // Sound-ready hook for future Web Audio API / audio asset integration
+  function playSound(eventName) {
+    // Hook: "clear" | "hardDrop" | "lock" | "gameOver"
+    void eventName;
+  }
 
   // Responsive keyboard repeat (DAS / ARR)
   const keys = {
@@ -238,6 +245,7 @@
     currentPiece.visualY = currentPiece.y;
     score += dropped * 2;
     shakeTimer = 80;
+    playSound("hardDrop");
     lockPiece();
   }
 
@@ -284,7 +292,9 @@
       clearingRows = fullRows;
       clearAnimTimer = CLEAR_ANIM_DURATION;
       fullRows.forEach(spawnParticles);
+      playSound("clear");
     } else {
+      playSound("lock");
       spawnNextPiece();
     }
     updateHUD();
@@ -301,9 +311,19 @@
     }
 
     const lineScores = [0, 100, 300, 500, 800];
-    score += (lineScores[clearedCount] || 800) * level;
+    const points = (lineScores[clearedCount] || 800) * level;
+    score += points;
     lines += clearedCount;
     level = Math.floor(lines / 10) + 1;
+
+    const avgRow = clearingRows.reduce((sum, r) => sum + r, 0) / clearedCount;
+    const label = clearedCount === 4 ? `TETRIS! +${points}` : `+${points}`;
+    floatingTexts.push({
+      text: label,
+      x: canvas.width / 2,
+      y: (avgRow + 0.5) * BLOCK_SIZE,
+      life: 1
+    });
 
     clearingRows = [];
     clearAnimTimer = 0;
@@ -454,6 +474,15 @@
       }
     }
 
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= (36 * dt) / 1000;
+      ft.life -= dt / 750;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+      }
+    }
+
     if (gameState !== "playing") return;
 
     if (clearingRows.length > 0) {
@@ -565,6 +594,19 @@
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      ctx.restore();
+    }
+
+    // Floating score popups
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = "800 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fbbf24";
+      ctx.shadowColor = "rgba(251, 191, 36, 0.65)";
+      ctx.shadowBlur = 10;
+      ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
 
