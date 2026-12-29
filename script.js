@@ -399,6 +399,22 @@
     }
   }
 
+  function seedLevel2Obstacles() {
+    // Seed 3 bottom rows with gaps to increase block density & stacking challenge
+    const obstacleColors = ["#475569", "#334155", "#64748b"];
+    for (let r = ROWS - 3; r < ROWS; r++) {
+      let filled = 0;
+      for (let c = 0; c < COLS; c++) {
+        if (Math.random() < 0.55 && filled < COLS - 2) {
+          board[r][c] = obstacleColors[Math.floor(Math.random() * obstacleColors.length)];
+          filled++;
+        } else {
+          board[r][c] = null;
+        }
+      }
+    }
+  }
+
   function startGame() {
     board = createBoard();
     bag = [];
@@ -715,6 +731,8 @@
       togglePause();
     } else if (gameState === "levelcomplete") {
       level = 2;
+      board = createBoard();
+      seedLevel2Obstacles();
       gameState = "playing";
       hideOverlay();
       spawnNextPiece();
