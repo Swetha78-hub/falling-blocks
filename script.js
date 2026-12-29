@@ -456,12 +456,28 @@
     }
   }
 
+  function seedLevel3Obstacles() {
+    // Complex alternating obstacle pattern at the bottom 4 rows
+    const obstacleColors = ["#6366f1", "#4f46e5", "#4338ca"];
+    for (let r = ROWS - 4; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const isGap = (r + c) % 3 === 0 || (r === ROWS - 1 && c === 4);
+        board[r][c] = isGap
+          ? null
+          : obstacleColors[(r + c) % obstacleColors.length];
+      }
+    }
+  }
+
   function seedMovingBlockers() {
     movingBlockers = [
-      { row: 11, col: 0, width: 2, dir: 1, timer: 0, interval: 420, color: "#ef4444" }
+      { row: 12, col: 0, width: 2, dir: 1, timer: 0, interval: 420, color: "#ef4444" }
     ];
     if (level >= 3) {
-      movingBlockers.push({ row: 7, col: COLS - 2, width: 2, dir: -1, timer: 0, interval: 360, color: "#f97316" });
+      movingBlockers.push(
+        { row: 8, col: COLS - 2, width: 2, dir: -1, timer: 0, interval: 340, color: "#f97316" },
+        { row: 5, col: 3, width: 2, dir: 1, timer: 0, interval: 280, color: "#ec4899" }
+      );
     }
   }
 
@@ -477,8 +493,11 @@
     particles = [];
     floatingTexts = [];
     movingBlockers = [];
-    if (level >= 2) {
+    if (level === 2) {
       seedLevel2Obstacles();
+      seedMovingBlockers();
+    } else if (level >= 3) {
+      seedLevel3Obstacles();
       seedMovingBlockers();
     }
     shakeTimer = 0;
@@ -811,6 +830,7 @@
       level = pendingNextLevel;
       board = createBoard();
       if (level === 2) seedLevel2Obstacles();
+      else if (level >= 3) seedLevel3Obstacles();
       seedMovingBlockers();
       gameState = "playing";
       hideOverlay();
