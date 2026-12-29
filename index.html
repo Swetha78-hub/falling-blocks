@@ -7,12 +7,26 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="arcade-bg" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+  </div>
+
   <div class="arcade-shell">
     <header class="arcade-header">
       <div class="brand">
         <span class="brand-dot"></span>
         <h1>FALLING BLOCKS</h1>
+        <span class="arcade-badge">ARCADE</span>
       </div>
+
+      <nav class="arcade-nav" aria-label="Main Navigation">
+        <button id="nav-play" class="nav-btn active" type="button">Play</button>
+        <button id="nav-instructions" class="nav-btn" type="button">Instructions</button>
+        <button id="nav-levels" class="nav-btn" type="button">Levels</button>
+      </nav>
+
       <div class="header-actions">
         <button id="btn-pause" class="btn btn-secondary" type="button" aria-label="Pause or Resume">Pause</button>
         <button id="btn-restart" class="btn btn-secondary" type="button" aria-label="Restart Game">Restart</button>
@@ -32,6 +46,7 @@
         <div class="hud-card">
           <div class="hud-label">LEVEL</div>
           <div id="level-value" class="hud-value">1</div>
+          <div id="level-speed" class="hud-sub">Speed: Normal</div>
         </div>
         <div class="hud-card">
           <div class="hud-label">LINES</div>
@@ -42,11 +57,60 @@
       <section class="canvas-wrapper" aria-label="Falling Blocks Game Board">
         <canvas id="game-canvas" width="320" height="640"></canvas>
 
+        <!-- Main Start / Pause / Game Over Overlay -->
         <div id="overlay" class="overlay visible">
           <div class="overlay-content">
+            <span class="overlay-tag">2D ARCADE EDITION</span>
             <h2 id="overlay-title">FALLING BLOCKS</h2>
-            <p id="overlay-subtitle">Stack blocks, clear lines, and chase the high score.</p>
+            <p id="overlay-subtitle">Stack falling blocks, complete horizontal lines to score, and survive as speed increases.</p>
+
+            <div class="quick-instructions">
+              <div><kbd>←</kbd><kbd>→</kbd> Move</div>
+              <div><kbd>↑</kbd>/<kbd>Z</kbd> Rotate</div>
+              <div><kbd>↓</kbd> Soft Drop</div>
+              <div><kbd>Space</kbd> Hard Drop</div>
+            </div>
+
+            <div class="level-picker" id="level-picker">
+              <span class="picker-label">START LEVEL</span>
+              <div class="picker-buttons">
+                <button class="lvl-btn active" data-level="1" type="button">1</button>
+                <button class="lvl-btn" data-level="3" type="button">3</button>
+                <button class="lvl-btn" data-level="5" type="button">5</button>
+              </div>
+            </div>
+
             <button id="btn-start" class="btn btn-primary" type="button">START GAME</button>
+          </div>
+        </div>
+
+        <!-- Instructions Modal Overlay -->
+        <div id="instructions-overlay" class="overlay">
+          <div class="overlay-content modal-card">
+            <span class="overlay-tag">HOW TO PLAY</span>
+            <h2>GAME INSTRUCTIONS</h2>
+            <ul class="info-list">
+              <li><strong>Goal:</strong> Fit falling tetrominoes together to form complete horizontal lines.</li>
+              <li><strong>Scoring:</strong> Clearing 1, 2, 3, or 4 lines at once awards 100, 300, 500, or 800 × Level points.</li>
+              <li><strong>Drops:</strong> Soft drop (<kbd>↓</kbd>) gives +1/cell; Hard drop (<kbd>Space</kbd>) gives +2/cell.</li>
+              <li><strong>Game Over:</strong> Occurs when blocks stack above the top boundary.</li>
+            </ul>
+            <button id="btn-close-instructions" class="btn btn-primary" type="button">BACK TO GAME</button>
+          </div>
+        </div>
+
+        <!-- Levels Info Modal Overlay -->
+        <div id="levels-overlay" class="overlay">
+          <div class="overlay-content modal-card">
+            <span class="overlay-tag">PROGRESSION</span>
+            <h2>LEVEL INFORMATION</h2>
+            <ul class="info-list">
+              <li><strong>Level Up:</strong> Every <strong>10 lines</strong> cleared advances you to the next level.</li>
+              <li><strong>Level 1–2:</strong> Steady arcade pace (800ms – 732ms drop).</li>
+              <li><strong>Level 3–5:</strong> Fast reflexes required (664ms – 528ms drop).</li>
+              <li><strong>Level 6+:</strong> High-speed challenge down to 90ms per row!</li>
+            </ul>
+            <button id="btn-close-levels" class="btn btn-primary" type="button">BACK TO GAME</button>
           </div>
         </div>
       </section>

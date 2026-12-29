@@ -64,14 +64,24 @@
   const scoreEl = document.getElementById("score-value");
   const highScoreEl = document.getElementById("highscore-value");
   const levelEl = document.getElementById("level-value");
+  const levelSpeedEl = document.getElementById("level-speed");
   const linesEl = document.getElementById("lines-value");
 
   const overlay = document.getElementById("overlay");
+  const instructionsOverlay = document.getElementById("instructions-overlay");
+  const levelsOverlay = document.getElementById("levels-overlay");
   const overlayTitle = document.getElementById("overlay-title");
   const overlaySubtitle = document.getElementById("overlay-subtitle");
   const btnStart = document.getElementById("btn-start");
   const btnPause = document.getElementById("btn-pause");
   const btnRestart = document.getElementById("btn-restart");
+
+  const navPlay = document.getElementById("nav-play");
+  const navInstructions = document.getElementById("nav-instructions");
+  const navLevels = document.getElementById("nav-levels");
+  const btnCloseInstructions = document.getElementById("btn-close-instructions");
+  const btnCloseLevels = document.getElementById("btn-close-levels");
+  const levelButtons = document.querySelectorAll(".lvl-btn");
 
   let board = createBoard();
   let bag = [];
@@ -80,6 +90,7 @@
 
   let score = 0;
   let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+  let startingLevel = 1;
   let level = 1;
   let lines = 0;
 
@@ -317,13 +328,17 @@
     highScoreEl.textContent = String(highScore);
     levelEl.textContent = String(level);
     linesEl.textContent = String(lines);
+    if (levelSpeedEl) {
+      const speedLabel = level <= 2 ? "Normal" : level <= 5 ? "Fast" : "Hyper";
+      levelSpeedEl.textContent = `Speed: ${speedLabel}`;
+    }
   }
 
   function startGame() {
     board = createBoard();
     bag = [];
     score = 0;
-    level = 1;
+    level = startingLevel;
     lines = 0;
     clearingRows = [];
     particles = [];
@@ -617,6 +632,46 @@
 
   btnPause.addEventListener("click", togglePause);
   btnRestart.addEventListener("click", startGame);
+
+  function setActiveNav(activeBtn) {
+    [navPlay, navInstructions, navLevels].forEach((btn) => btn.classList.remove("active"));
+    activeBtn.classList.add("active");
+  }
+
+  function closeInfoModals() {
+    instructionsOverlay.classList.remove("visible");
+    levelsOverlay.classList.remove("visible");
+    setActiveNav(navPlay);
+  }
+
+  navPlay.addEventListener("click", closeInfoModals);
+
+  navInstructions.addEventListener("click", () => {
+    if (gameState === "playing") togglePause();
+    levelsOverlay.classList.remove("visible");
+    instructionsOverlay.classList.add("visible");
+    setActiveNav(navInstructions);
+  });
+
+  navLevels.addEventListener("click", () => {
+    if (gameState === "playing") togglePause();
+    instructionsOverlay.classList.remove("visible");
+    levelsOverlay.classList.add("visible");
+    setActiveNav(navLevels);
+  });
+
+  btnCloseInstructions.addEventListener("click", closeInfoModals);
+  btnCloseLevels.addEventListener("click", closeInfoModals);
+
+  levelButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      levelButtons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      startingLevel = Number(btn.dataset.level) || 1;
+      level = startingLevel;
+      updateHUD();
+    });
+  });
 
   updateHUD();
   requestAnimationFrame(gameLoop);
