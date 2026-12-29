@@ -93,8 +93,9 @@
   let startingLevel = 1;
   let level = 1;
   let lines = 0;
+  let level1Completed = false;
 
-  let gameState = "idle"; // "idle" | "playing" | "paused" | "gameover"
+  let gameState = "idle"; // "idle" | "playing" | "paused" | "levelcomplete" | "gameover"
   let dropTimer = 0;
   let lastTime = 0;
   let clearingRows = [];
@@ -328,6 +329,21 @@
 
     clearingRows = [];
     clearAnimTimer = 0;
+
+    if (level === 1 && !level1Completed && lines >= 5) {
+      level1Completed = true;
+      const bonus = 500;
+      score += bonus;
+      gameState = "levelcomplete";
+      updateHUD();
+      showOverlay(
+        "LEVEL 1 COMPLETE!",
+        `Great job! You cleared ${lines} lines and earned a +${bonus} bonus. Ready for Level 2?`,
+        "UNLOCK LEVEL 2"
+      );
+      return;
+    }
+
     spawnNextPiece();
     updateHUD();
   }
@@ -389,6 +405,7 @@
     score = 0;
     level = startingLevel;
     lines = 0;
+    level1Completed = startingLevel > 1;
     clearingRows = [];
     particles = [];
     shakeTimer = 0;
@@ -696,6 +713,12 @@
   btnStart.addEventListener("click", () => {
     if (gameState === "paused") {
       togglePause();
+    } else if (gameState === "levelcomplete") {
+      level = 2;
+      gameState = "playing";
+      hideOverlay();
+      spawnNextPiece();
+      updateHUD();
     } else {
       startGame();
     }
