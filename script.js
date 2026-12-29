@@ -174,6 +174,7 @@
   }
 
   function getDropInterval() {
+    if (level === 1) return 1050; // Relaxed training pace with no time pressure
     return Math.max(90, 800 - (level - 1) * 68);
   }
 
@@ -377,7 +378,7 @@
     levelEl.textContent = String(level);
     linesEl.textContent = String(lines);
     if (levelSpeedEl) {
-      const speedLabel = level <= 2 ? "Normal" : level <= 5 ? "Fast" : "Hyper";
+      const speedLabel = level === 1 ? "Training" : level === 2 ? "Normal" : level <= 5 ? "Fast" : "Hyper";
       levelSpeedEl.textContent = `Speed: ${speedLabel}`;
     }
   }
