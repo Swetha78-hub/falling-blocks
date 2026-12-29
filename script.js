@@ -68,6 +68,7 @@
   const linesEl = document.getElementById("lines-value");
   const objectiveEl = document.getElementById("objective-value");
   const stackSpaceEl = document.getElementById("stack-space-value");
+  const timeEl = document.getElementById("time-value");
 
   const overlay = document.getElementById("overlay");
   const instructionsOverlay = document.getElementById("instructions-overlay");
@@ -100,6 +101,7 @@
   let level2Completed = false;
   let finalCompleted = false;
   let pendingNextLevel = 2;
+  let remainingTime = null; // null = untimed (Level 1 Training), number = seconds
 
   let gameState = "idle"; // "idle" | "playing" | "paused" | "levelcomplete" | "gameover"
   let dropTimer = 0;
@@ -454,14 +456,14 @@
     drawNextPiece();
   }
 
-  function triggerGameOver() {
+  function triggerGameOver(reason = "GAME OVER") {
     gameState = "gameover";
     if (score > highScore) {
       highScore = score;
       localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
     }
     updateHUD();
-    showOverlay("GAME OVER", `Final Score: ${score}`, "PLAY AGAIN");
+    showOverlay(reason, `Final Score: ${score}`, "PLAY AGAIN");
   }
 
   function showOverlay(title, subtitle, buttonText) {
@@ -502,6 +504,16 @@
         }
       }
       stackSpaceEl.textContent = String(highestRow);
+    }
+    if (timeEl) {
+      if (remainingTime === null) {
+        timeEl.textContent = "∞";
+      } else {
+        const secs = Math.max(0, Math.ceil(remainingTime));
+        const mins = Math.floor(secs / 60);
+        const rem = secs % 60;
+        timeEl.textContent = `${mins}:${String(rem).padStart(2, "0")}`;
+      }
     }
   }
 
@@ -556,6 +568,7 @@
     level1Completed = startingLevel > 1;
     level2Completed = startingLevel > 2;
     finalCompleted = false;
+    remainingTime = level === 1 ? null : level === 2 ? 120 : 150;
     clearingRows = [];
     particles = [];
     floatingTexts = [];
@@ -671,6 +684,16 @@
     }
 
     if (gameState !== "playing") return;
+
+    if (remainingTime !== null) {
+      remainingTime -= dt / 1000;
+      if (remainingTime <= 0) {
+        remainingTime = 0;
+        triggerGameOver("TIME'S UP!");
+        return;
+      }
+      updateHUD();
+    }
 
     if (clearingRows.length > 0) {
       clearAnimTimer -= dt;
@@ -906,6 +929,7 @@
     } else if (gameState === "levelcomplete") {
       level = pendingNextLevel;
       board = createBoard();
+      remainingTime = level === 2 ? 120 : 150;
       if (level === 2) seedLevel2Obstacles();
       else if (level >= 3) seedLevel3Obstacles();
       seedMovingBlockers();
