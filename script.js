@@ -104,6 +104,7 @@
 
   let particles = [];
   let floatingTexts = [];
+  let movingBlockers = [];
   let shakeTimer = 0;
 
   // Sound-ready hook for future Web Audio API / audio asset integration
@@ -190,6 +191,11 @@
         }
         if (ny >= 0 && board[ny][nx] !== null) {
           return true;
+        }
+        for (const b of movingBlockers) {
+          if (ny === b.row && nx >= b.col && nx < b.col + b.width) {
+            return true;
+          }
         }
       }
     }
@@ -415,6 +421,15 @@
     }
   }
 
+  function seedMovingBlockers() {
+    movingBlockers = [
+      { row: 11, col: 0, width: 2, dir: 1, timer: 0, interval: 420, color: "#ef4444" }
+    ];
+    if (level >= 3) {
+      movingBlockers.push({ row: 7, col: COLS - 2, width: 2, dir: -1, timer: 0, interval: 360, color: "#f97316" });
+    }
+  }
+
   function startGame() {
     board = createBoard();
     bag = [];
@@ -424,6 +439,12 @@
     level1Completed = startingLevel > 1;
     clearingRows = [];
     particles = [];
+    floatingTexts = [];
+    movingBlockers = [];
+    if (level >= 2) {
+      seedLevel2Obstacles();
+      seedMovingBlockers();
+    }
     shakeTimer = 0;
     nextPiece = takeFromBag();
     spawnNextPiece();
@@ -527,6 +548,20 @@
       return;
     }
 
+    // Update moving blockers (predictable horizontal patrol)
+    for (const b of movingBlockers) {
+      b.timer += dt;
+      if (b.timer >= b.interval) {
+        b.timer = 0;
+        const nextCol = b.col + b.dir;
+        if (nextCol < 0 || nextCol + b.width > COLS) {
+          b.dir *= -1;
+        } else {
+          b.col = nextCol;
+        }
+      }
+    }
+
     // Smooth visual interpolation for active piece
     if (currentPiece) {
       const lerpFactor = Math.min(1, dt / 45);
@@ -601,6 +636,13 @@
         if (color) {
           drawBlock(ctx, c, r, BLOCK_SIZE, isClearing ? "#ffffff" : color, flashAlpha);
         }
+      }
+    }
+
+    // Moving blockers
+    for (const b of movingBlockers) {
+      for (let i = 0; i < b.width; i++) {
+        drawBlock(ctx, b.col + i, b.row, BLOCK_SIZE, b.color, 0.95);
       }
     }
 
@@ -733,6 +775,7 @@
       level = 2;
       board = createBoard();
       seedLevel2Obstacles();
+      seedMovingBlockers();
       gameState = "playing";
       hideOverlay();
       spawnNextPiece();
