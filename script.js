@@ -95,6 +95,7 @@
   let startingLevel = 1;
   let level = 1;
   let lines = 0;
+  let comboCount = 0;
   let level1Completed = false;
   let level2Completed = false;
   let pendingNextLevel = 2;
@@ -168,9 +169,12 @@
     const matrix = SHAPES[type].map((row) => [...row]);
     const y = type === "I" ? -1 : 0;
     const x = getValidSpawnX(matrix, y) ?? Math.floor((COLS - matrix[0].length) / 2);
+    const roll = Math.random();
+    const special = roll < 0.12 ? "bonus" : roll < 0.22 ? "bomb" : null;
     return {
       type,
       color: COLORS[type],
+      special,
       matrix,
       x,
       y,
@@ -279,7 +283,11 @@
   }
 
   function lockPiece() {
-    const { matrix, x, y, color } = currentPiece;
+    const { matrix, x, y, color, special } = currentPiece;
+    let centerBx = x;
+    let centerBy = y;
+    let cellCount = 0;
+
     for (let r = 0; r < matrix.length; r++) {
       for (let c = 0; c < matrix[r].length; c++) {
         if (!matrix[r][c]) continue;
@@ -290,6 +298,43 @@
           return;
         }
         board[by][bx] = color;
+        centerBx += bx;
+        centerBy += by;
+        cellCount++;
+      }
+    }
+
+    if (special === "bonus") {
+      const bonusPts = 250 * level;
+      score += bonusPts;
+      floatingTexts.push({
+        text: `BONUS +${bonusPts}`,
+        x: (x + 1) * BLOCK_SIZE,
+        y: Math.max(1, y) * BLOCK_SIZE,
+        life: 1
+      });
+    } else if (special === "bomb" && cellCount > 0) {
+      const cx = Math.round(centerBx / cellCount);
+      const cy = Math.round(centerBy / cellCount);
+      let clearedNearby = 0;
+      for (let rr = cy - 1; rr <= cy + 1; rr++) {
+        for (let cc = cx - 1; cc <= cx + 1; cc++) {
+          if (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS && board[rr][cc] !== null) {
+            board[rr][cc] = null;
+            clearedNearby++;
+          }
+        }
+      }
+      if (clearedNearby > 0) {
+        const blastPts = clearedNearby * 25 * level;
+        score += blastPts;
+        shakeTimer = 110;
+        floatingTexts.push({
+          text: `BLAST! +${blastPts}`,
+          x: (cx + 0.5) * BLOCK_SIZE,
+          y: Math.max(1, cy) * BLOCK_SIZE,
+          life: 1
+        });
       }
     }
 
@@ -306,6 +351,7 @@
       fullRows.forEach(spawnParticles);
       playSound("clear");
     } else {
+      comboCount = 0;
       playSound("lock");
       spawnNextPiece();
     }
@@ -322,14 +368,18 @@
       board.unshift(Array(COLS).fill(null));
     }
 
+    comboCount += 1;
     const lineScores = [0, 100, 300, 500, 800];
-    const points = (lineScores[clearedCount] || 800) * level;
+    const basePoints = (lineScores[clearedCount] || 800) * level;
+    const comboBonus = comboCount > 1 ? (comboCount - 1) * 150 * level : 0;
+    const points = basePoints + comboBonus;
     score += points;
     lines += clearedCount;
     level = Math.floor(lines / 10) + 1;
 
     const avgRow = clearingRows.reduce((sum, r) => sum + r, 0) / clearedCount;
-    const label = clearedCount === 4 ? `TETRIS! +${points}` : `+${points}`;
+    const baseLabel = clearedCount === 4 ? `TETRIS! +${points}` : `+${points}`;
+    const label = comboCount > 1 ? `COMBO x${comboCount}! +${points}` : baseLabel;
     floatingTexts.push({
       text: label,
       x: canvas.width / 2,
@@ -487,6 +537,7 @@
     score = 0;
     level = startingLevel;
     lines = 0;
+    comboCount = 0;
     level1Completed = startingLevel > 1;
     level2Completed = startingLevel > 2;
     clearingRows = [];
@@ -529,7 +580,7 @@
     return gy;
   }
 
-  function drawBlock(context, x, y, size, color, alpha = 1) {
+  function drawBlock(context, x, y, size, color, alpha = 1, special = null) {
     const px = x * size;
     const py = y * size;
     context.save();
@@ -544,6 +595,16 @@
     // Subtle bottom shadow
     context.fillStyle = "rgba(0, 0, 0, 0.25)";
     context.fillRect(px + 2, py + size - 6, size - 4, 4);
+
+    if (special === "bonus") {
+      context.strokeStyle = "#fbbf24";
+      context.lineWidth = 2;
+      context.strokeRect(px + 2, py + 2, size - 4, size - 4);
+    } else if (special === "bomb") {
+      context.strokeStyle = "#f43f5e";
+      context.lineWidth = 2;
+      context.strokeRect(px + 2, py + 2, size - 4, size - 4);
+    }
     context.restore();
   }
 
@@ -713,7 +774,7 @@
             drawBlock(ctx, x + c, ghostY + r, BLOCK_SIZE, color, 0.18);
           }
           if (visualY + r >= -0.5) {
-            drawBlock(ctx, visualX + c, visualY + r, BLOCK_SIZE, color, 1);
+            drawBlock(ctx, visualX + c, visualY + r, BLOCK_SIZE, color, 1, currentPiece.special);
           }
         }
       }
