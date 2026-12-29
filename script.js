@@ -127,18 +127,42 @@
     bag.push(...items);
   }
 
+  function getValidSpawnX(matrix, y) {
+    const validXs = [];
+    for (let x = -2; x < COLS + 2; x++) {
+      // Ensure every occupied cell is within [0, COLS - 1]
+      let inBounds = true;
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (matrix[r][c] && (x + c < 0 || x + c >= COLS)) {
+            inBounds = false;
+            break;
+          }
+        }
+        if (!inBounds) break;
+      }
+      if (inBounds && !collides(matrix, x, y)) {
+        validXs.push(x);
+      }
+    }
+    if (validXs.length === 0) return null;
+    return validXs[Math.floor(Math.random() * validXs.length)];
+  }
+
   function takeFromBag() {
     if (bag.length === 0) refillBag();
     const type = bag.pop();
     const matrix = SHAPES[type].map((row) => [...row]);
+    const y = type === "I" ? -1 : 0;
+    const x = getValidSpawnX(matrix, y) ?? Math.floor((COLS - matrix[0].length) / 2);
     return {
       type,
       color: COLORS[type],
       matrix,
-      x: Math.floor((COLS - matrix[0].length) / 2),
-      y: type === "I" ? -1 : 0,
-      visualX: Math.floor((COLS - matrix[0].length) / 2),
-      visualY: type === "I" ? -1 : 0
+      x,
+      y,
+      visualX: x,
+      visualY: y
     };
   }
 
@@ -292,9 +316,13 @@
     nextPiece = takeFromBag();
     dropTimer = 0;
 
-    if (collides(currentPiece.matrix, currentPiece.x, currentPiece.y)) {
+    const spawnX = getValidSpawnX(currentPiece.matrix, currentPiece.y);
+    if (spawnX === null) {
       triggerGameOver();
+      return;
     }
+    currentPiece.x = spawnX;
+    currentPiece.visualX = spawnX;
     drawNextPiece();
   }
 
