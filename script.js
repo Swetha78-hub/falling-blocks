@@ -102,6 +102,7 @@
   let finalCompleted = false;
   let pendingNextLevel = 2;
   let remainingTime = null; // null = untimed (Level 1 Training), number = seconds
+  let lastDisplayedSecond = -1;
 
   let gameState = "idle"; // "idle" | "playing" | "paused" | "levelcomplete" | "gameover"
   let dropTimer = 0;
@@ -692,7 +693,11 @@
         triggerGameOver("TIME'S UP!");
         return;
       }
-      updateHUD();
+      const currentSec = Math.ceil(remainingTime);
+      if (currentSec !== lastDisplayedSecond) {
+        lastDisplayedSecond = currentSec;
+        updateHUD();
+      }
     }
 
     if (clearingRows.length > 0) {
