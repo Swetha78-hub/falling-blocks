@@ -434,3 +434,49 @@ kbd {
     font-size: 1.25rem;
   }
 }
+
+@media (max-width: 680px) {
+  .arcade-shell {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .arcade-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .brand h1 {
+    font-size: 0.95rem;
+  }
+
+  .game-stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    gap: 8px;
+  }
+
+  .hud-panel {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .hud-card {
+    padding: 6px 10px;
+    min-width: 82px;
+    align-items: center;
+  }
+
+  .controls-card,
+  .next-card {
+    display: none;
+  }
+
+  .canvas-wrapper {
+    height: min(62vh, 520px);
+    margin: 0 auto;
+  }
+}
