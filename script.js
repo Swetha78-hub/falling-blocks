@@ -66,6 +66,8 @@
   const levelEl = document.getElementById("level-value");
   const levelSpeedEl = document.getElementById("level-speed");
   const linesEl = document.getElementById("lines-value");
+  const objectiveEl = document.getElementById("objective-value");
+  const stackSpaceEl = document.getElementById("stack-space-value");
 
   const overlay = document.getElementById("overlay");
   const instructionsOverlay = document.getElementById("instructions-overlay");
@@ -94,6 +96,8 @@
   let level = 1;
   let lines = 0;
   let level1Completed = false;
+  let level2Completed = false;
+  let pendingNextLevel = 2;
 
   let gameState = "idle"; // "idle" | "playing" | "paused" | "levelcomplete" | "gameover"
   let dropTimer = 0;
@@ -338,6 +342,7 @@
 
     if (level === 1 && !level1Completed && lines >= 5) {
       level1Completed = true;
+      pendingNextLevel = 2;
       const bonus = 500;
       score += bonus;
       gameState = "levelcomplete";
@@ -346,6 +351,21 @@
         "LEVEL 1 COMPLETE!",
         `Great job! You cleared ${lines} lines and earned a +${bonus} bonus. Ready for Level 2?`,
         "UNLOCK LEVEL 2"
+      );
+      return;
+    }
+
+    if (level === 2 && !level2Completed && lines >= 15) {
+      level2Completed = true;
+      pendingNextLevel = 3;
+      const bonus = 1000;
+      score += bonus;
+      gameState = "levelcomplete";
+      updateHUD();
+      showOverlay(
+        "LEVEL 2 COMPLETE!",
+        `Awesome! You cleared ${lines} lines and earned a +${bonus} bonus. Ready for Level 3?`,
+        "UNLOCK LEVEL 3"
       );
       return;
     }
@@ -403,6 +423,21 @@
       const speedLabel = level === 1 ? "Training" : level === 2 ? "Normal" : level <= 5 ? "Fast" : "Hyper";
       levelSpeedEl.textContent = `Speed: ${speedLabel}`;
     }
+    if (objectiveEl) {
+      if (level === 1) objectiveEl.textContent = `Goal: ${Math.min(lines, 5)} / 5 lines`;
+      else if (level === 2) objectiveEl.textContent = `Goal: ${Math.min(lines, 15)} / 15 lines`;
+      else objectiveEl.textContent = "Goal: Endless Survival";
+    }
+    if (stackSpaceEl) {
+      let highestRow = ROWS;
+      for (let r = 0; r < ROWS; r++) {
+        if (board[r].some((cell) => cell !== null)) {
+          highestRow = r;
+          break;
+        }
+      }
+      stackSpaceEl.textContent = String(highestRow);
+    }
   }
 
   function seedLevel2Obstacles() {
@@ -437,6 +472,7 @@
     level = startingLevel;
     lines = 0;
     level1Completed = startingLevel > 1;
+    level2Completed = startingLevel > 2;
     clearingRows = [];
     particles = [];
     floatingTexts = [];
@@ -772,9 +808,9 @@
     if (gameState === "paused") {
       togglePause();
     } else if (gameState === "levelcomplete") {
-      level = 2;
+      level = pendingNextLevel;
       board = createBoard();
-      seedLevel2Obstacles();
+      if (level === 2) seedLevel2Obstacles();
       seedMovingBlockers();
       gameState = "playing";
       hideOverlay();
