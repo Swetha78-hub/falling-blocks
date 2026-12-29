@@ -177,7 +177,7 @@
 
   function getDropInterval() {
     if (level === 1) return 1050; // Relaxed training pace with no time pressure
-    return Math.max(90, 800 - (level - 1) * 68);
+    return Math.max(75, 620 - (level - 2) * 85); // Tighter timing from Level 2+
   }
 
   function collides(matrix, offsetX, offsetY) {
