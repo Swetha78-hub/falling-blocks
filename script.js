@@ -76,6 +76,7 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlaySubtitle = document.getElementById("overlay-subtitle");
   const btnStart = document.getElementById("btn-start");
+  const btnMute = document.getElementById("btn-mute");
   const btnPause = document.getElementById("btn-pause");
   const btnRestart = document.getElementById("btn-restart");
 
@@ -116,10 +117,62 @@
   let movingBlockers = [];
   let shakeTimer = 0;
 
-  // Sound-ready hook for future Web Audio API / audio asset integration
+  let audioCtx = null;
+  let isMuted = false;
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+    if (isMuted) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const startAt = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startAt);
+    gain.gain.setValueAtTime(volume, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + duration);
+  }
+
   function playSound(eventName) {
-    // Hook: "clear" | "hardDrop" | "lock" | "gameOver"
-    void eventName;
+    if (isMuted) return;
+    switch (eventName) {
+      case "move":
+        playTone(240, 0.03, "triangle", 0.04);
+        break;
+      case "rotate":
+        playTone(360, 0.045, "sine", 0.05);
+        break;
+      case "lock":
+        playTone(130, 0.07, "square", 0.05);
+        break;
+      case "hardDrop":
+        playTone(170, 0.09, "sawtooth", 0.06);
+        break;
+      case "clear":
+        playTone(523.25, 0.08, "triangle", 0.08, 0);
+        playTone(659.25, 0.08, "triangle", 0.08, 0.06);
+        playTone(783.99, 0.12, "triangle", 0.09, 0.12);
+        break;
+      case "levelComplete":
+        playTone(523.25, 0.1, "triangle", 0.09, 0);
+        playTone(659.25, 0.1, "triangle", 0.09, 0.09);
+        playTone(783.99, 0.1, "triangle", 0.09, 0.18);
+        playTone(1046.5, 0.22, "triangle", 0.1, 0.27);
+        break;
+      case "gameOver":
+        playTone(392, 0.14, "sawtooth", 0.07, 0);
+        playTone(329.63, 0.14, "sawtooth", 0.07, 0.14);
+        playTone(261.63, 0.28, "sawtooth", 0.08, 0.28);
+        break;
+    }
   }
 
   // Responsive keyboard repeat (DAS / ARR)
@@ -240,6 +293,7 @@
       if (!collides(rotated, currentPiece.x + kick, currentPiece.y)) {
         currentPiece.matrix = rotated;
         currentPiece.x += kick;
+        playSound("rotate");
         return;
       }
     }
@@ -247,6 +301,9 @@
 
   function movePiece(dx, dy) {
     if (!currentPiece || gameState !== "playing" || clearingRows.length > 0) return false;
+    if (dx !== 0 && !collides(currentPiece.matrix, currentPiece.x + dx, currentPiece.y + dy)) {
+      playSound("move");
+    }
     if (!collides(currentPiece.matrix, currentPiece.x + dx, currentPiece.y + dy)) {
       currentPiece.x += dx;
       currentPiece.y += dy;
@@ -400,6 +457,7 @@
       const bonus = 500;
       score += bonus;
       gameState = "levelcomplete";
+      playSound("levelComplete");
       updateHUD();
       showOverlay(
         "LEVEL 1 COMPLETE!",
@@ -415,6 +473,7 @@
       const bonus = 1000;
       score += bonus;
       gameState = "levelcomplete";
+      playSound("levelComplete");
       updateHUD();
       showOverlay(
         "LEVEL 2 COMPLETE!",
@@ -459,6 +518,7 @@
 
   function triggerGameOver(reason = "GAME OVER") {
     gameState = "gameover";
+    playSound("gameOver");
     if (score > highScore) {
       highScore = score;
       localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
@@ -945,6 +1005,11 @@
     } else {
       startGame();
     }
+  });
+
+  btnMute.addEventListener("click", () => {
+    isMuted = !isMuted;
+    btnMute.textContent = isMuted ? "🔇 Muted" : "🔊 Sound";
   });
 
   btnPause.addEventListener("click", togglePause);
