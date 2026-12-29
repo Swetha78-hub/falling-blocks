@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Falling Blocks — 2D Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arcade-shell">
+    <header class="arcade-header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>FALLING BLOCKS</h1>
+      </div>
+      <div class="header-actions">
+        <button id="btn-pause" class="btn btn-secondary" type="button" aria-label="Pause or Resume">Pause</button>
+        <button id="btn-restart" class="btn btn-secondary" type="button" aria-label="Restart Game">Restart</button>
+      </div>
+    </header>
+
+    <main class="game-stage">
+      <aside class="hud-panel hud-left">
+        <div class="hud-card">
+          <div class="hud-label">SCORE</div>
+          <div id="score-value" class="hud-value">0</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">HIGH SCORE</div>
+          <div id="highscore-value" class="hud-value accent">0</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">LEVEL</div>
+          <div id="level-value" class="hud-value">1</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">LINES</div>
+          <div id="lines-value" class="hud-value">0</div>
+        </div>
+      </aside>
+
+      <section class="canvas-wrapper" aria-label="Falling Blocks Game Board">
+        <canvas id="game-canvas" width="320" height="640"></canvas>
+
+        <div id="overlay" class="overlay visible">
+          <div class="overlay-content">
+            <h2 id="overlay-title">FALLING BLOCKS</h2>
+            <p id="overlay-subtitle">Stack blocks, clear lines, and chase the high score.</p>
+            <button id="btn-start" class="btn btn-primary" type="button">START GAME</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="hud-panel hud-right">
+        <div class="hud-card next-card">
+          <div class="hud-label">NEXT</div>
+          <canvas id="next-canvas" width="120" height="120"></canvas>
+        </div>
+
+        <div class="hud-card controls-card">
+          <div class="hud-label">CONTROLS</div>
+          <ul class="controls-list">
+            <li><span>Move</span><kbd>←</kbd> <kbd>→</kbd></li>
+            <li><span>Soft Drop</span><kbd>↓</kbd></li>
+            <li><span>Hard Drop</span><kbd>Space</kbd></li>
+            <li><span>Rotate</span><kbd>↑</kbd> / <kbd>Z</kbd></li>
+            <li><span>Pause</span><kbd>P</kbd></li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,623 @@
+(() => {
+  "use strict";
+
+  const COLS = 10;
+  const ROWS = 20;
+  const BLOCK_SIZE = 32;
+  const HIGH_SCORE_KEY = "falling_blocks_high_score_v1";
+
+  const COLORS = {
+    I: "#38bdf8",
+    O: "#fbbf24",
+    T: "#c084fc",
+    S: "#4ade80",
+    Z: "#fb7185",
+    J: "#60a5fa",
+    L: "#fb923c"
+  };
+
+  const SHAPES = {
+    I: [
+      [0, 0, 0, 0],
+      [1, 1, 1, 1],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0]
+    ],
+    O: [
+      [1, 1],
+      [1, 1]
+    ],
+    T: [
+      [0, 1, 0],
+      [1, 1, 1],
+      [0, 0, 0]
+    ],
+    S: [
+      [0, 1, 1],
+      [1, 1, 0],
+      [0, 0, 0]
+    ],
+    Z: [
+      [1, 1, 0],
+      [0, 1, 1],
+      [0, 0, 0]
+    ],
+    J: [
+      [1, 0, 0],
+      [1, 1, 1],
+      [0, 0, 0]
+    ],
+    L: [
+      [0, 0, 1],
+      [1, 1, 1],
+      [0, 0, 0]
+    ]
+  };
+
+  const PIECE_TYPES = Object.keys(SHAPES);
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const nextCanvas = document.getElementById("next-canvas");
+  const nextCtx = nextCanvas.getContext("2d");
+
+  const scoreEl = document.getElementById("score-value");
+  const highScoreEl = document.getElementById("highscore-value");
+  const levelEl = document.getElementById("level-value");
+  const linesEl = document.getElementById("lines-value");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlaySubtitle = document.getElementById("overlay-subtitle");
+  const btnStart = document.getElementById("btn-start");
+  const btnPause = document.getElementById("btn-pause");
+  const btnRestart = document.getElementById("btn-restart");
+
+  let board = createBoard();
+  let bag = [];
+  let currentPiece = null;
+  let nextPiece = null;
+
+  let score = 0;
+  let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+  let level = 1;
+  let lines = 0;
+
+  let gameState = "idle"; // "idle" | "playing" | "paused" | "gameover"
+  let dropTimer = 0;
+  let lastTime = 0;
+  let clearingRows = [];
+  let clearAnimTimer = 0;
+  const CLEAR_ANIM_DURATION = 220;
+
+  let particles = [];
+  let shakeTimer = 0;
+
+  // Responsive keyboard repeat (DAS / ARR)
+  const keys = {
+    left: { down: false, timer: 0, repeating: false },
+    right: { down: false, timer: 0, repeating: false },
+    down: { down: false, timer: 0, repeating: false }
+  };
+  const DAS = 140;
+  const ARR = 42;
+  const SOFT_DROP_ARR = 35;
+
+  function createBoard() {
+    return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  }
+
+  function refillBag() {
+    const items = [...PIECE_TYPES];
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    bag.push(...items);
+  }
+
+  function takeFromBag() {
+    if (bag.length === 0) refillBag();
+    const type = bag.pop();
+    const matrix = SHAPES[type].map((row) => [...row]);
+    return {
+      type,
+      color: COLORS[type],
+      matrix,
+      x: Math.floor((COLS - matrix[0].length) / 2),
+      y: type === "I" ? -1 : 0,
+      visualX: Math.floor((COLS - matrix[0].length) / 2),
+      visualY: type === "I" ? -1 : 0
+    };
+  }
+
+  function getDropInterval() {
+    return Math.max(90, 800 - (level - 1) * 68);
+  }
+
+  function collides(matrix, offsetX, offsetY) {
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix[r].length; c++) {
+        if (!matrix[r][c]) continue;
+        const nx = offsetX + c;
+        const ny = offsetY + r;
+        if (nx < 0 || nx >= COLS || ny >= ROWS) {
+          return true;
+        }
+        if (ny >= 0 && board[ny][nx] !== null) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function rotateMatrix(matrix, dir) {
+    const size = matrix.length;
+    const rotated = Array.from({ length: size }, () => Array(size).fill(0));
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (dir > 0) {
+          rotated[c][size - 1 - r] = matrix[r][c];
+        } else {
+          rotated[size - 1 - c][r] = matrix[r][c];
+        }
+      }
+    }
+    return rotated;
+  }
+
+  function tryRotate(dir) {
+    if (!currentPiece || gameState !== "playing" || clearingRows.length > 0) return;
+    if (currentPiece.type === "O") return;
+
+    const rotated = rotateMatrix(currentPiece.matrix, dir);
+    const kicks = [0, -1, 1, -2, 2];
+
+    for (const kick of kicks) {
+      if (!collides(rotated, currentPiece.x + kick, currentPiece.y)) {
+        currentPiece.matrix = rotated;
+        currentPiece.x += kick;
+        return;
+      }
+    }
+  }
+
+  function movePiece(dx, dy) {
+    if (!currentPiece || gameState !== "playing" || clearingRows.length > 0) return false;
+    if (!collides(currentPiece.matrix, currentPiece.x + dx, currentPiece.y + dy)) {
+      currentPiece.x += dx;
+      currentPiece.y += dy;
+      return true;
+    }
+    return false;
+  }
+
+  function hardDrop() {
+    if (!currentPiece || gameState !== "playing" || clearingRows.length > 0) return;
+    let dropped = 0;
+    while (!collides(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
+      currentPiece.y += 1;
+      dropped += 1;
+    }
+    currentPiece.visualY = currentPiece.y;
+    score += dropped * 2;
+    shakeTimer = 80;
+    lockPiece();
+  }
+
+  function spawnParticles(row) {
+    for (let c = 0; c < COLS; c++) {
+      const color = board[row][c] || "#38bdf8";
+      for (let i = 0; i < 3; i++) {
+        particles.push({
+          x: (c + 0.5) * BLOCK_SIZE,
+          y: (row + 0.5) * BLOCK_SIZE,
+          vx: (Math.random() - 0.5) * 220,
+          vy: (Math.random() - 0.8) * 200,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 1
+        });
+      }
+    }
+  }
+
+  function lockPiece() {
+    const { matrix, x, y, color } = currentPiece;
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix[r].length; c++) {
+        if (!matrix[r][c]) continue;
+        const by = y + r;
+        const bx = x + c;
+        if (by < 0) {
+          triggerGameOver();
+          return;
+        }
+        board[by][bx] = color;
+      }
+    }
+
+    const fullRows = [];
+    for (let r = 0; r < ROWS; r++) {
+      if (board[r].every((cell) => cell !== null)) {
+        fullRows.push(r);
+      }
+    }
+
+    if (fullRows.length > 0) {
+      clearingRows = fullRows;
+      clearAnimTimer = CLEAR_ANIM_DURATION;
+      fullRows.forEach(spawnParticles);
+    } else {
+      spawnNextPiece();
+    }
+    updateHUD();
+  }
+
+  function finishLineClear() {
+    const clearedCount = clearingRows.length;
+    clearingRows.sort((a, b) => a - b);
+    for (let i = clearingRows.length - 1; i >= 0; i--) {
+      board.splice(clearingRows[i], 1);
+    }
+    while (board.length < ROWS) {
+      board.unshift(Array(COLS).fill(null));
+    }
+
+    const lineScores = [0, 100, 300, 500, 800];
+    score += (lineScores[clearedCount] || 800) * level;
+    lines += clearedCount;
+    level = Math.floor(lines / 10) + 1;
+
+    clearingRows = [];
+    clearAnimTimer = 0;
+    spawnNextPiece();
+    updateHUD();
+  }
+
+  function spawnNextPiece() {
+    currentPiece = nextPiece || takeFromBag();
+    nextPiece = takeFromBag();
+    dropTimer = 0;
+
+    if (collides(currentPiece.matrix, currentPiece.x, currentPiece.y)) {
+      triggerGameOver();
+    }
+    drawNextPiece();
+  }
+
+  function triggerGameOver() {
+    gameState = "gameover";
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    }
+    updateHUD();
+    showOverlay("GAME OVER", `Final Score: ${score}`, "PLAY AGAIN");
+  }
+
+  function showOverlay(title, subtitle, buttonText) {
+    overlayTitle.textContent = title;
+    overlaySubtitle.textContent = subtitle;
+    btnStart.textContent = buttonText;
+    overlay.classList.add("visible");
+  }
+
+  function hideOverlay() {
+    overlay.classList.remove("visible");
+  }
+
+  function updateHUD() {
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    }
+    scoreEl.textContent = String(score);
+    highScoreEl.textContent = String(highScore);
+    levelEl.textContent = String(level);
+    linesEl.textContent = String(lines);
+  }
+
+  function startGame() {
+    board = createBoard();
+    bag = [];
+    score = 0;
+    level = 1;
+    lines = 0;
+    clearingRows = [];
+    particles = [];
+    shakeTimer = 0;
+    nextPiece = takeFromBag();
+    spawnNextPiece();
+    gameState = "playing";
+    btnPause.textContent = "Pause";
+    hideOverlay();
+    updateHUD();
+  }
+
+  function togglePause() {
+    if (gameState === "playing") {
+      gameState = "paused";
+      btnPause.textContent = "Resume";
+      showOverlay("PAUSED", "Take a breather. Ready when you are.", "RESUME");
+    } else if (gameState === "paused") {
+      gameState = "playing";
+      btnPause.textContent = "Pause";
+      hideOverlay();
+    }
+  }
+
+  function getGhostY() {
+    let gy = currentPiece.y;
+    while (!collides(currentPiece.matrix, currentPiece.x, gy + 1)) {
+      gy += 1;
+    }
+    return gy;
+  }
+
+  function drawBlock(context, x, y, size, color, alpha = 1) {
+    const px = x * size;
+    const py = y * size;
+    context.save();
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.fillRect(px + 1, py + 1, size - 2, size - 2);
+
+    // Subtle top highlight for arcade depth
+    context.fillStyle = "rgba(255, 255, 255, 0.22)";
+    context.fillRect(px + 2, py + 2, size - 4, 4);
+
+    // Subtle bottom shadow
+    context.fillStyle = "rgba(0, 0, 0, 0.25)";
+    context.fillRect(px + 2, py + size - 6, size - 4, 4);
+    context.restore();
+  }
+
+  function drawNextPiece() {
+    nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+    if (!nextPiece) return;
+
+    const previewSize = 24;
+    const matrix = nextPiece.matrix;
+    const cols = matrix[0].length;
+    const rows = matrix.length;
+    const offsetX = (nextCanvas.width / previewSize - cols) / 2;
+    const offsetY = (nextCanvas.height / previewSize - rows) / 2;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (matrix[r][c]) {
+          drawBlock(nextCtx, offsetX + c, offsetY + r, previewSize, nextPiece.color);
+        }
+      }
+    }
+  }
+
+  function update(dt) {
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += (p.vx * dt) / 1000;
+      p.y += (p.vy * dt) / 1000;
+      p.vy += (480 * dt) / 1000;
+      p.life -= dt / 450;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    if (gameState !== "playing") return;
+
+    if (clearingRows.length > 0) {
+      clearAnimTimer -= dt;
+      if (clearAnimTimer <= 0) {
+        finishLineClear();
+      }
+      return;
+    }
+
+    // Smooth visual interpolation for active piece
+    if (currentPiece) {
+      const lerpFactor = Math.min(1, dt / 45);
+      currentPiece.visualX += (currentPiece.x - currentPiece.visualX) * lerpFactor;
+      currentPiece.visualY += (currentPiece.y - currentPiece.visualY) * lerpFactor;
+    }
+
+    // Handle held directional keys (DAS / ARR)
+    for (const dir of ["left", "right", "down"]) {
+      const state = keys[dir];
+      if (!state.down) continue;
+      state.timer += dt;
+      const threshold = state.repeating ? (dir === "down" ? SOFT_DROP_ARR : ARR) : DAS;
+      if (state.timer >= threshold) {
+        state.timer = 0;
+        state.repeating = true;
+        if (dir === "left") movePiece(-1, 0);
+        if (dir === "right") movePiece(1, 0);
+        if (dir === "down") {
+          if (movePiece(0, 1)) {
+            score += 1;
+            updateHUD();
+          }
+        }
+      }
+    }
+
+    // Gravity drop
+    dropTimer += dt;
+    if (dropTimer >= getDropInterval()) {
+      dropTimer = 0;
+      if (!movePiece(0, 1)) {
+        lockPiece();
+      }
+    }
+  }
+
+  function render() {
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (shakeTimer > 0) {
+      const mag = (shakeTimer / 80) * 3;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // Subtle grid lines
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+    ctx.lineWidth = 1;
+    for (let c = 1; c < COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * BLOCK_SIZE, 0);
+      ctx.lineTo(c * BLOCK_SIZE, canvas.height);
+      ctx.stroke();
+    }
+    for (let r = 1; r < ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * BLOCK_SIZE);
+      ctx.lineTo(canvas.width, r * BLOCK_SIZE);
+      ctx.stroke();
+    }
+
+    // Locked blocks
+    for (let r = 0; r < ROWS; r++) {
+      const isClearing = clearingRows.includes(r);
+      const flashAlpha = isClearing
+        ? Math.max(0.15, clearAnimTimer / CLEAR_ANIM_DURATION)
+        : 1;
+
+      for (let c = 0; c < COLS; c++) {
+        const color = board[r][c];
+        if (color) {
+          drawBlock(ctx, c, r, BLOCK_SIZE, isClearing ? "#ffffff" : color, flashAlpha);
+        }
+      }
+    }
+
+    // Ghost & active piece
+    if (currentPiece && clearingRows.length === 0 && gameState !== "idle") {
+      const ghostY = getGhostY();
+      const { matrix, x, visualX, visualY, color } = currentPiece;
+
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (!matrix[r][c]) continue;
+          if (ghostY + r >= 0) {
+            drawBlock(ctx, x + c, ghostY + r, BLOCK_SIZE, color, 0.18);
+          }
+          if (visualY + r >= -0.5) {
+            drawBlock(ctx, visualX + c, visualY + r, BLOCK_SIZE, color, 1);
+          }
+        }
+      }
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function gameLoop(timestamp) {
+    const dt = lastTime ? Math.min(50, timestamp - lastTime) : 0;
+    lastTime = timestamp;
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Keyboard listeners
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (gameState === "playing" || gameState === "paused") {
+        togglePause();
+      }
+      return;
+    }
+
+    if (e.code === "KeyR") {
+      startGame();
+      return;
+    }
+
+    if (gameState !== "playing") {
+      if (e.code === "Enter" || e.code === "Space") {
+        if (gameState === "idle" || gameState === "gameover") startGame();
+        else if (gameState === "paused") togglePause();
+      }
+      return;
+    }
+
+    if (e.repeat) return;
+
+    switch (e.code) {
+      case "ArrowLeft":
+      case "KeyA":
+        keys.left = { down: true, timer: 0, repeating: false };
+        movePiece(-1, 0);
+        break;
+      case "ArrowRight":
+      case "KeyD":
+        keys.right = { down: true, timer: 0, repeating: false };
+        movePiece(1, 0);
+        break;
+      case "ArrowDown":
+      case "KeyS":
+        keys.down = { down: true, timer: 0, repeating: false };
+        if (movePiece(0, 1)) {
+          score += 1;
+          updateHUD();
+        }
+        break;
+      case "ArrowUp":
+      case "KeyW":
+      case "KeyX":
+        tryRotate(1);
+        break;
+      case "KeyZ":
+        tryRotate(-1);
+        break;
+      case "Space":
+        hardDrop();
+        break;
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      keys.left.down = false;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      keys.right.down = false;
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+      keys.down.down = false;
+    }
+  });
+
+  btnStart.addEventListener("click", () => {
+    if (gameState === "paused") {
+      togglePause();
+    } else {
+      startGame();
+    }
+  });
+
+  btnPause.addEventListener("click", togglePause);
+  btnRestart.addEventListener("click", startGame);
+
+  updateHUD();
+  requestAnimationFrame(gameLoop);
+})();
